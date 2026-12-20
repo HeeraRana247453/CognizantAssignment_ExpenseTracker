@@ -1,8 +1,8 @@
 import "server-only";
 import { randomUUID } from "crypto";
 import { withDb } from "@/lib/db/store";
-import { CATEGORIES } from "@/lib/constants";
-import type { CategorySummary, DashboardStats, Expense, ExpenseFilters, ExpenseInput } from "@/types";
+import { round2 } from "@/lib/analytics";
+import type { Expense, ExpenseFilters, ExpenseInput, ExpensePage } from "@/types";
 
 // Every function takes `userId` first: ownership is enforced in the data layer,
 // so no caller can accidentally read or change another user's expenses.
@@ -18,19 +18,41 @@ function sortExpenses(list: Expense[], sort: ExpenseFilters["sort"]): Expense[] 
   return [...list].sort(sorters[sort]);
 }
 
-export function listExpenses(userId: string, filters: ExpenseFilters): Promise<Expense[]> {
+function matching(all: Expense[], userId: string, f: ExpenseFilters): Expense[] {
+  const q = f.q.toLowerCase();
+  const found = all.filter(
+    (e) =>
+      e.userId === userId &&
+      (!q || e.title.toLowerCase().includes(q)) &&
+      (f.categories.length === 0 || f.categories.includes(e.category)) &&
+      (!f.from || e.date >= f.from) &&
+      (!f.to || e.date <= f.to) &&
+      (f.minAmount === null || e.amount >= f.minAmount) &&
+      (f.maxAmount === null || e.amount <= f.maxAmount),
+  );
+  return sortExpenses(found, f.sort);
+}
+
+export function listExpenses(userId: string, filters: ExpenseFilters): Promise<ExpensePage> {
   return withDb((db) => {
-    const q = filters.q.toLowerCase();
-    const matches = db.expenses.filter(
-      (e) =>
-        e.userId === userId &&
-        (!q || e.title.toLowerCase().includes(q)) &&
-        (!filters.category || e.category === filters.category) &&
-        (!filters.from || e.date >= filters.from) &&
-        (!filters.to || e.date <= filters.to),
-    );
-    return sortExpenses(matches, filters.sort);
+    const all = matching(db.expenses, userId, filters);
+    const totalPages = Math.max(1, Math.ceil(all.length / filters.pageSize));
+    const page = Math.min(filters.page, totalPages); // out-of-range pages snap to the last page
+    const start = (page - 1) * filters.pageSize;
+    return {
+      items: all.slice(start, start + filters.pageSize),
+      total: all.length,
+      totalAmount: round2(all.reduce((sum, e) => sum + e.amount, 0)),
+      page,
+      pageSize: filters.pageSize,
+      totalPages,
+    };
   });
+}
+
+/** Every match, ignoring pagination (used by CSV export). */
+export function listAllExpenses(userId: string, filters: ExpenseFilters): Promise<Expense[]> {
+  return withDb((db) => matching(db.expenses, userId, filters));
 }
 
 export function getExpense(userId: string, id: string): Promise<Expense | undefined> {
@@ -71,34 +93,4 @@ export function deleteExpense(userId: string, id: string): Promise<boolean> {
     },
     { write: true },
   );
-}
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
-export function getDashboardStats(userId: string, now = new Date()): Promise<DashboardStats> {
-  const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  return withDb((db) => {
-    const mine = db.expenses.filter((e) => e.userId === userId);
-    const totalExpenses = mine.reduce((sum, e) => sum + e.amount, 0);
-    const monthExpenses = mine.filter((e) => e.date.startsWith(monthPrefix)).reduce((sum, e) => sum + e.amount, 0);
-
-    const byCategory: CategorySummary[] = CATEGORIES.map((category) => {
-      const items = mine.filter((e) => e.category === category);
-      const total = items.reduce((sum, e) => sum + e.amount, 0);
-      return {
-        category,
-        total: round2(total),
-        count: items.length,
-        percentage: totalExpenses > 0 ? Math.round((total / totalExpenses) * 100) : 0,
-      };
-    }).sort((a, b) => b.total - a.total);
-
-    return {
-      totalExpenses: round2(totalExpenses),
-      monthExpenses: round2(monthExpenses),
-      totalTransactions: mine.length,
-      byCategory,
-      recent: sortExpenses(mine, "date_desc").slice(0, 5),
-    };
-  });
 }

@@ -21,3 +21,5 @@ export async function readJson(request: Request): Promise<unknown> {
     return undefined;
   }
 }
+
+export const conflict = (error: string, fieldErrors?: ApiFailure["fieldErrors"]) => fail(error, 409, fieldErrors);

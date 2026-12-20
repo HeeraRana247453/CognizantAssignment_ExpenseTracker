@@ -2,16 +2,18 @@ import { Skeleton } from "@/components/Skeleton";
 
 export default function DashboardLoading() {
   return (
-    <div className="space-y-8" role="status" aria-label="Loading dashboard">
+    <div className="space-y-6" role="status" aria-label="Loading dashboard">
       <Skeleton className="h-8 w-40" />
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[0, 1, 2].map((i) => (
+      <Skeleton className="h-20" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-24" />
         ))}
       </div>
-      <div className="grid gap-8 lg:grid-cols-5">
-        <Skeleton className="h-64 lg:col-span-2" />
-        <Skeleton className="h-64 lg:col-span-3" />
+      <Skeleton className="h-80" />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Skeleton className="h-80" />
+        <Skeleton className="h-80" />
       </div>
     </div>
   );

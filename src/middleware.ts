@@ -7,7 +7,7 @@ import { verifySessionToken } from "@/lib/auth/token";
  * private pages and signed-in users away from login/signup. Private API routes
  * answer 401 themselves via `getSession()`.
  */
-const PROTECTED_PREFIXES = ["/dashboard", "/expenses"];
+const PROTECTED_PREFIXES = ["/dashboard", "/expenses", "/budgets", "/reports"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 const matches = (pathname: string, prefixes: string[]) =>
@@ -28,4 +28,4 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/dashboard/:path*", "/expenses/:path*", "/login", "/signup"] };
+export const config = { matcher: ["/dashboard/:path*", "/expenses/:path*", "/budgets/:path*", "/reports/:path*", "/login", "/signup"] };

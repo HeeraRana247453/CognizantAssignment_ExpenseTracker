@@ -20,7 +20,21 @@ export default async function ExpenseDetailPage({ params }: Props) {
     ["Category", <CategoryBadge key="c" category={expense.category} />],
     ["Date", formatDate(expense.date)],
     ["Payment method", expense.paymentMethod],
-    ["Description", expense.description || <span className="text-slate-500">No description</span>],
+    ["Description", expense.description || <span className="text-muted">No description</span>],
+    [
+      "Tags",
+      expense.tags.length ? (
+        <ul key="t" className="flex flex-wrap gap-2">
+          {expense.tags.map((t) => (
+            <li key={t} className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium">
+              #{t}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="text-muted">No tags</span>
+      ),
+    ],
     ["Added", formatDate(expense.createdAt.slice(0, 10))],
   ];
 
@@ -29,13 +43,13 @@ export default async function ExpenseDetailPage({ params }: Props) {
       <Link href="/expenses" className="text-sm font-medium text-brand underline">
         Back to expenses
       </Link>
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
+      <div className="rounded-lg border border-line bg-surface p-5">
         <h1 className="text-2xl font-semibold break-words">{expense.title}</h1>
         <p className="mt-1 text-3xl font-semibold tabular-nums text-brand">{formatCurrency(expense.amount)}</p>
-        <dl className="mt-6 divide-y divide-slate-100">
+        <dl className="mt-6 divide-y divide-line">
           {rows.map(([label, value]) => (
             <div key={label} className="grid gap-1 py-3 sm:grid-cols-3">
-              <dt className="text-sm text-slate-600">{label}</dt>
+              <dt className="text-sm text-muted">{label}</dt>
               <dd className="sm:col-span-2">{value}</dd>
             </div>
           ))}

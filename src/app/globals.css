@@ -1,20 +1,73 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
+/* Theme tokens: light by default, overridden when <html class="dark"> (next-themes). */
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --subtle: #eef3f1;
+  --line: #e1e8e5;
+  --line-strong: #c3cfcb;
+  --ink: #14201f;
+  --muted: #5a6b68;
+  --brand: #0f6b5c;
+  --brand-dark: #0b5246;
+  --on-brand: #ffffff;
+  color-scheme: light;
+}
+.dark {
+  --bg: #0d1514;
+  --surface: #141e1d;
+  --subtle: #1b2827;
+  --line: #263634;
+  --line-strong: #38504c;
+  --ink: #e6efed;
+  --muted: #9db2ae;
+  --brand: #3ddbbf;
+  --brand-dark: #2bc4a8;
+  --on-brand: #062a24;
+  color-scheme: dark;
+}
+
+@theme inline {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-ink: #14201f;
-  --color-paper: #f4f6f5;
-  --color-brand: #0f6b5c;
-  --color-brand-dark: #0b5246;
+  --color-paper: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-on-brand: var(--on-brand);
 }
 
 body {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--ink);
   font-family: var(--font-sans);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* Print-friendly reports: always black on white, no shadows/backgrounds. */
+@media print {
+  :root,
+  .dark {
+    --bg: #fff;
+    --surface: #fff;
+    --subtle: #f3f3f3;
+    --line: #d4d4d4;
+    --line-strong: #999;
+    --ink: #000;
+    --muted: #444;
+    --brand: #0b5246;
+    color-scheme: light;
+  }
+  body { background: #fff; }
+  @page { margin: 14mm; }
 }

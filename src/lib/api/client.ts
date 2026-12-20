@@ -3,7 +3,7 @@ import type { ApiFailure, ApiSuccess, FieldErrors } from "@/types";
 export type ClientResult<T> = { ok: true; data: T } | { ok: false; error: string; fieldErrors: FieldErrors };
 
 /** Browser-side fetch wrapper that always resolves to a typed result (never throws). */
-export async function apiRequest<T>(url: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<ClientResult<T>> {
+export async function apiRequest<T>(url: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<ClientResult<T>> {
   try {
     const res = await fetch(url, {
       method,

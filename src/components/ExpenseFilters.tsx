@@ -1,88 +1,128 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { CATEGORIES, SORT_OPTIONS } from "@/lib/constants";
+import { CATEGORIES, PAGE_SIZES, SORT_OPTIONS } from "@/lib/constants";
+import { useDebouncedUrlParam } from "@/lib/hooks/useDebouncedUrlParam";
 import { inputClass } from "@/components/ui/Field";
 import { LinkButton } from "@/components/ui/Button";
 
+type ParamChanges = Record<string, string | string[] | null>;
+
 /**
  * Client Component. The URL is the single source of truth for filters:
- * changing a control updates `searchParams`, which makes the Server Component
- * page re-fetch. Filtered views are therefore shareable and survive refresh.
+ * every control writes to `searchParams`, which re-runs the Server Component page.
+ * Filtered views are shareable, bookmarkable and survive a refresh. Any change resets to page 1.
  */
 export function ExpenseFilters({ canClear }: { canClear: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const urlQuery = searchParams.get("q") ?? "";
-  const [query, setQuery] = useState(urlQuery);
-  const latest = useRef(searchParams);
-  latest.current = searchParams;
 
-  function update(key: string, value: string) {
-    const next = new URLSearchParams(latest.current.toString());
-    if (value) next.set(key, value);
-    else next.delete(key);
+  function update(changes: ParamChanges) {
+    const next = new URLSearchParams(window.location.search); // freshest URL, even mid-debounce
+    for (const [key, value] of Object.entries(changes)) {
+      next.delete(key);
+      if (Array.isArray(value)) value.forEach((v) => next.append(key, v));
+      else if (value) next.set(key, value);
+    }
+    next.delete("page");
     const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname);
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  // Debounce typing so we don't navigate on every keystroke.
-  useEffect(() => {
-    if (query === urlQuery) return;
-    const t = setTimeout(() => update("q", query.trim()), 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  const [q, setQ] = useDebouncedUrlParam(searchParams.get("q") ?? "", (v) => update({ q: v.trim() || null }), 350);
+  const [min, setMin] = useDebouncedUrlParam(searchParams.get("minAmount") ?? "", (v) => update({ minAmount: v || null }));
+  const [max, setMax] = useDebouncedUrlParam(searchParams.get("maxAmount") ?? "", (v) => update({ maxAmount: v || null }));
 
-  // Keep the input in sync when the URL changes (e.g. "Clear filters").
-  useEffect(() => setQuery(urlQuery), [urlQuery]);
+  const selected = searchParams.getAll("category").flatMap((c) => c.split(","));
+  const toggleCategory = (c: string) =>
+    update({ category: selected.includes(c) ? selected.filter((x) => x !== c) : [...selected, c] });
 
-  const select = (key: string, label: string, options: readonly { value: string; label: string }[], empty?: string) => (
-    <div className="space-y-1">
-      <label htmlFor={`f-${key}`} className="block text-xs font-medium text-slate-600">
-        {label}
-      </label>
-      <select id={`f-${key}`} className={inputClass} value={searchParams.get(key) ?? (empty === undefined ? "date_desc" : "")} onChange={(e) => update(key, e.target.value)}>
-        {empty !== undefined ? <option value="">{empty}</option> : null}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  const label = "block text-xs font-medium text-muted";
 
   return (
-    <div role="search" className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
-      <div className="space-y-1 sm:col-span-2">
-        <label htmlFor="f-q" className="block text-xs font-medium text-slate-600">
-          Search by title
-        </label>
-        <input id="f-q" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. groceries" className={inputClass} />
-      </div>
-      {select("category", "Category", CATEGORIES.map((c) => ({ value: c, label: c })), "All categories")}
-      <div className="space-y-1">
-        <label htmlFor="f-from" className="block text-xs font-medium text-slate-600">
-          From
-        </label>
-        <input id="f-from" type="date" className={inputClass} value={searchParams.get("from") ?? ""} onChange={(e) => update("from", e.target.value)} />
-      </div>
-      <div className="space-y-1">
-        <label htmlFor="f-to" className="block text-xs font-medium text-slate-600">
-          To
-        </label>
-        <input id="f-to" type="date" className={inputClass} value={searchParams.get("to") ?? ""} onChange={(e) => update("to", e.target.value)} />
-      </div>
-      {select("sort", "Sort by", SORT_OPTIONS)}
-      {canClear ? (
-        <div className="sm:col-span-2 lg:col-span-6">
-          <LinkButton href="/expenses" variant="secondary">
-            Clear filters
-          </LinkButton>
+    <div role="search" aria-label="Filter expenses" className="space-y-4 rounded-lg border border-line bg-surface p-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-1 sm:col-span-2">
+          <label htmlFor="f-q" className={label}>
+            Search by title
+          </label>
+          <input id="f-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. groceries" className={inputClass} />
         </div>
+        <div className="space-y-1">
+          <label htmlFor="f-from" className={label}>
+            From date
+          </label>
+          <input id="f-from" type="date" className={inputClass} value={searchParams.get("from") ?? ""} onChange={(e) => update({ from: e.target.value || null })} />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="f-to" className={label}>
+            To date
+          </label>
+          <input id="f-to" type="date" className={inputClass} value={searchParams.get("to") ?? ""} onChange={(e) => update({ to: e.target.value || null })} />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="f-min" className={label}>
+            Min amount
+          </label>
+          <input id="f-min" type="number" inputMode="decimal" min="0" value={min} onChange={(e) => setMin(e.target.value)} placeholder="0" className={inputClass} />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="f-max" className={label}>
+            Max amount
+          </label>
+          <input id="f-max" type="number" inputMode="decimal" min="0" value={max} onChange={(e) => setMax(e.target.value)} placeholder="No limit" className={inputClass} />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="f-sort" className={label}>
+            Sort by
+          </label>
+          <select id="f-sort" className={inputClass} value={searchParams.get("sort") ?? "date_desc"} onChange={(e) => update({ sort: e.target.value === "date_desc" ? null : e.target.value })}>
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="f-size" className={label}>
+            Per page
+          </label>
+          <select id="f-size" className={inputClass} value={searchParams.get("pageSize") ?? "10"} onChange={(e) => update({ pageSize: e.target.value === "10" ? null : e.target.value })}>
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend className={`${label} mb-1.5`}>Categories (select one or more)</legend>
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((c) => {
+            const on = selected.includes(c);
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleCategory(c)}
+                className={`rounded-full border px-3 py-1 text-sm ${on ? "border-brand bg-brand text-on-brand" : "border-line-strong text-ink hover:bg-subtle"}`}
+              >
+                {c}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {canClear ? (
+        <LinkButton href={pathname} variant="secondary">
+          Clear filters
+        </LinkButton>
       ) : null}
     </div>
   );

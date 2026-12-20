@@ -1,6 +1,8 @@
-# Ledgerly – Expense Management System (Phase 1)
+# Ledgerly – Expense Management System (Phase 1 + Phase 2)
 
-Next.js 15 (App Router) · TypeScript (strict, no `any`) · Tailwind CSS 4 · Route Handlers · JSON-file store (swappable for PostgreSQL/MongoDB).
+Next.js 15 (App Router) · TypeScript (strict, no `any`) · Tailwind CSS 4 · Route Handlers · Recharts · React Hook Form + zod · next-themes · sonner · jsPDF · JSON-file store (swappable for PostgreSQL/MongoDB).
+
+> **Docs:** `BEGINNER_GUIDE.md` (Next.js fundamentals, Phase 1) · `PHASE2_GUIDE.md` (everything added in Phase 2).
 
 ## Setup
 
@@ -77,7 +79,6 @@ src/
 
 - JSON store isn't suitable for multi-instance or serverless deployment.
 - No rate limiting on login, no email verification or password reset.
-- No pagination on `/expenses`.
 - Because `loading.tsx` streams the page, a missing expense shows the custom not-found UI with HTTP 200 (Next adds `noindex`); without `loading.tsx` it would be a true 404.
 
 ## Demo walkthrough
@@ -88,3 +89,29 @@ src/
 4. `/expenses`: search "gro", filter by category/date range, change sort. Watch the URL update; reload or share it.
 5. Open an expense → edit → delete. Open `/expenses/nope` for the not-found page.
 6. Log out, then visit `/dashboard` → redirected to login. Sign up as a second user: you can't see or open the first user's expenses.
+
+---
+
+# Phase 2 additions
+
+| Area | What you get |
+| --- | --- |
+| Dashboard | Recharts: monthly trend (bars + budget line), category donut, budget-vs-actual bars; date presets + custom range via URL |
+| Budgets (`/budgets`) | Overall monthly + per-category budgets, create/edit/delete, progress bars, warning at ≥80%, remaining / over-budget amount, live budget hint inside the expense form |
+| Expenses | Debounced title search, multi-category chips, date range, amount range, sort, page size, pagination, all synced to `searchParams`; inline edit/delete with optimistic removal |
+| Forms | React Hook Form + zod, reusable `TextField`/`SelectField`/`TextAreaField`, dynamic tags (`useFieldArray`), conditional rule for "Others", unsaved-changes guard |
+| UI/UX | Skeletons for every page, toasts, confirmation modals, dark/light theme, responsive sidebar/drawer |
+| Reports (`/reports`) | Monthly summary, CSV export (respects filters), server-generated PDF, print-friendly layout |
+
+### New / changed API
+
+| Endpoint | Notes |
+| --- | --- |
+| `GET /api/expenses` | `q, category (repeatable), from, to, minAmount, maxAmount, sort, page, pageSize` → `{ items, total, totalAmount, page, pageSize, totalPages }` |
+| `GET /api/expenses/export` | Same filters, returns every match as CSV |
+| `GET/POST /api/budgets`, `PUT/DELETE /api/budgets/[id]` | `GET ?month=YYYY-MM` includes `spent, remaining, percentage, status` |
+| `GET /api/dashboard?from=&to=` | KPIs, monthly trend, category split, budget vs actual, recent |
+| `GET /api/reports/monthly?month=`, `GET /api/reports/pdf?month=` | Report data and PDF download |
+
+### Verification performed
+`tsc --noEmit` (strict), `next build`, and an API/server-render test run covering validation, pagination edge cases, multi-filters, budget thresholds, CSV/PDF output, auth (401) and cross-user isolation (404). Interactive UI (modals, charts, theme toggle) should be clicked through once in a browser.

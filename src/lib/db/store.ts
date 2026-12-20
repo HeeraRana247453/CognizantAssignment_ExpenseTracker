@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
 import { DATA_FILE } from "@/lib/env";
-import type { Expense, User } from "@/types";
+import type { Budget, Expense, User } from "@/types";
 
 /**
  * Local development data store: a single JSON file.
@@ -14,6 +14,7 @@ import type { Expense, User } from "@/types";
 interface Database {
   users: User[];
   expenses: Expense[];
+  budgets: Budget[];
 }
 
 const filePath = path.resolve(process.cwd(), DATA_FILE);
@@ -23,9 +24,15 @@ let queue: Promise<unknown> = Promise.resolve();
 
 async function load(): Promise<Database> {
   try {
-    return JSON.parse(await fs.readFile(filePath, "utf8")) as Database;
+    const raw = JSON.parse(await fs.readFile(filePath, "utf8")) as Partial<Database>;
+    // Lightweight migration: files written by Phase 1 have no budgets / tags.
+    return {
+      users: raw.users ?? [],
+      expenses: (raw.expenses ?? []).map((e) => ({ ...e, tags: e.tags ?? [] })),
+      budgets: raw.budgets ?? [],
+    };
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { users: [], expenses: [] };
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { users: [], expenses: [], budgets: [] };
     throw err;
   }
 }

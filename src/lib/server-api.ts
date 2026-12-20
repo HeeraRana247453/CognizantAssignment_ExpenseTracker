@@ -2,15 +2,21 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { toQueryString } from "@/lib/expenses/filters";
-import type { ApiFailure, ApiSuccess, DashboardStats, Expense, ExpenseFilters } from "@/types";
+import type {
+  ApiFailure,
+  ApiSuccess,
+  BudgetWithUsage,
+  DashboardData,
+  Expense,
+  ExpensePage,
+  MonthlyReport,
+} from "@/types";
 
 /**
  * Server-side data fetching for Server Components.
  *
  * Pages call our own Route Handlers over HTTP (forwarding the session cookie), so
- * the Route Handlers are the single backend contract. In Phase 2 the same
- * endpoints can be consumed by a mobile app or another service.
+ * the Route Handlers stay the single backend contract (a mobile app could use them too).
  */
 async function apiGet<T>(path: string): Promise<T> {
   const h = await headers();
@@ -31,9 +37,11 @@ async function apiGet<T>(path: string): Promise<T> {
   return ((await res.json()) as ApiSuccess<T>).data;
 }
 
-// `cache` de-duplicates identical calls within one render (e.g. generateMetadata + page).
-export const fetchExpenses = cache((filters: ExpenseFilters) =>
-  apiGet<Expense[]>(`/api/expenses${toQueryString(filters)}`),
-);
+// Arguments are plain strings so React `cache` can de-duplicate identical calls within one render.
+export const fetchExpenses = cache((queryString: string) => apiGet<ExpensePage>(`/api/expenses${queryString}`));
 export const fetchExpense = cache((id: string) => apiGet<Expense>(`/api/expenses/${encodeURIComponent(id)}`));
-export const fetchDashboard = cache(() => apiGet<DashboardStats>("/api/dashboard"));
+export const fetchDashboard = cache((from: string, to: string) =>
+  apiGet<DashboardData>(`/api/dashboard?from=${from}&to=${to}`),
+);
+export const fetchBudgets = cache((month: string) => apiGet<BudgetWithUsage[]>(`/api/budgets?month=${month}`));
+export const fetchMonthlyReport = cache((month: string) => apiGet<MonthlyReport>(`/api/reports/monthly?month=${month}`));

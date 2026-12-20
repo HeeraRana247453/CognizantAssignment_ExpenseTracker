@@ -2,38 +2,45 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { apiRequest } from "@/lib/api/client";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { apiRequest } from "@/lib/api/client";
 
+/** Delete button for the detail page: confirmation modal, toast feedback, then back to the list. */
 export function DeleteExpenseButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
 
   async function onDelete() {
-    if (!window.confirm(`Delete "${title}"? This can't be undone.`)) return;
     setPending(true);
-    setError("");
     const result = await apiRequest(`/api/expenses/${id}`, "DELETE");
     if (!result.ok) {
-      setError(result.error);
+      toast.error(result.error);
       setPending(false);
       return;
     }
+    toast.success(`Deleted "${title}"`);
     router.push("/expenses");
     router.refresh();
   }
 
   return (
-    <div>
-      <Button variant="danger" onClick={onDelete} disabled={pending}>
-        {pending ? "Deleting…" : "Delete"}
+    <>
+      <Button variant="danger" onClick={() => setOpen(true)}>
+        Delete
       </Button>
-      {error ? (
-        <p role="alert" className="mt-2 text-sm text-rose-700">
-          {error}
-        </p>
-      ) : null}
-    </div>
+      <ConfirmDialog
+        open={open}
+        title="Delete this expense?"
+        description={`"${title}" will be permanently removed. This can't be undone.`}
+        confirmLabel="Delete"
+        destructive
+        pending={pending}
+        onConfirm={onDelete}
+        onCancel={() => setOpen(false)}
+      />
+    </>
   );
 }
